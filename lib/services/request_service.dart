@@ -7,24 +7,35 @@ class RequestService {
 
   // ── Donor: browse pending requests ───────────────────────────────────────
   // Uses composite index (blood_group, city, status) — fast at any scale
-  static Future<List<RequestModel>> getActiveRequests({
-    String? bloodGroup,
-    String? city,
-    int page = 0,
-  }) async {
-    var query = _client.from('requests').select().eq('status', 'pending');
-
-    if (bloodGroup != null) query = query.eq('blood_group', bloodGroup);
-    if (city != null) query = query.eq('city', city);
-
-    final data = await query.order('created_at', ascending: false).range(
-          page * AppConstants.pageSize,
-          (page + 1) * AppConstants.pageSize - 1,
-        );
-    return (data as List)
+ static Future<List<RequestModel>> getActiveRequests({
+  String? bloodGroup,
+  String? city,
+  int page = 0,
+}) async {
+  if (bloodGroup != null) {
+    final data = await _client.rpc('get_compatible_requests', params: {
+      'p_donor_group': bloodGroup,
+      'p_city': city,
+    });
+    final list = (data as List)
         .map((e) => RequestModel.fromMap(e as Map<String, dynamic>))
         .toList();
+    final start = page * AppConstants.pageSize;
+    if (start >= list.length) return [];
+    final end = (start + AppConstants.pageSize).clamp(0, list.length);
+    return list.sublist(start, end);
   }
+
+  var query = _client.from('requests').select().eq('status', 'pending');
+  if (city != null) query = query.eq('city', city);
+  final data = await query.order('created_at', ascending: false).range(
+        page * AppConstants.pageSize,
+        (page + 1) * AppConstants.pageSize - 1,
+      );
+  return (data as List)
+      .map((e) => RequestModel.fromMap(e as Map<String, dynamic>))
+      .toList();
+}
 
   // ── Patient: get their own active requests ────────────────────────────────
   static Future<List<RequestModel>> getMyRequests({int page = 0}) async {

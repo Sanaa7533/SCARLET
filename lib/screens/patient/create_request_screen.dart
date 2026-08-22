@@ -357,9 +357,20 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
       context.go('/live-request/${request.id}');
     } catch (e) {
       if (mounted) {
+        String msg = 'Failed to submit request. Please try again.';
+        final err = e.toString();
+
+        if (err.contains('idx_one_active_request_per_patient') ||
+            err.contains('duplicate key')) {
+          msg =
+              'You already have an active request. Cancel or complete it first.';
+        } else if (err.contains('wait a moment')) {
+          msg = 'Please wait a moment before submitting another request.';
+        }
+
         setState(() {
           _isLoading = false;
-          _generalError = 'Failed to submit request. Please try again.';
+          _generalError = msg;
         });
       }
     } finally {

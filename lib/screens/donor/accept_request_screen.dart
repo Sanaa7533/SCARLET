@@ -41,6 +41,17 @@ class _AcceptRequestScreenState extends State<AcceptRequestScreen> {
     return 'Eligible';
   }
 
+  static const Map<String, Set<String>> _compatibleRecipients = {
+    'O-': {'O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'},
+    'O+': {'O+', 'A+', 'B+', 'AB+'},
+    'A-': {'A-', 'A+', 'AB-', 'AB+'},
+    'A+': {'A+', 'AB+'},
+    'B-': {'B-', 'B+', 'AB-', 'AB+'},
+    'B+': {'B+', 'AB+'},
+    'AB-': {'AB-', 'AB+'},
+    'AB+': {'AB+'},
+  };
+
   int _calculateMatchScore() {
     if (_request == null) return 0;
 
@@ -51,8 +62,12 @@ class _AcceptRequestScreenState extends State<AcceptRequestScreen> {
 
     final donorBloodGroup = _donorBloodGroup ?? '';
 
-    if (donorBloodGroup.isNotEmpty && donorBloodGroup == requestBloodGroup) {
-      score += 50;
+    final compatible =
+        _compatibleRecipients[donorBloodGroup]?.contains(requestBloodGroup) ??
+            false;
+
+    if (compatible) {
+      score += donorBloodGroup == requestBloodGroup ? 50 : 35;
     }
 
     score += 30;
