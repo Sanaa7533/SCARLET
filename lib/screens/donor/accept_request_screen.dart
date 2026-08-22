@@ -188,62 +188,7 @@ class _AcceptRequestScreenState extends State<AcceptRequestScreen> {
     _loadCareMessage(donorId);
 
     try {
-      final donorData = await Supabase.instance.client
-          .from('users')
-          .select('is_available')
-          .eq('id', donorId)
-          .single();
-
-      if (donorData['is_available'] == false) {
-        setState(() {
-          _isAccepting = false;
-          _isSuccess = false;
-          _resultMessage =
-              'You are marked as unavailable. Go to your profile and enable availability first.';
-        });
-        return;
-      }
-
-      final activeAccepted = await Supabase.instance.client
-          .from('requests')
-          .select('id')
-          .eq('donor_id', donorId)
-          .eq('status', 'accepted')
-          .maybeSingle();
-
-      if (activeAccepted != null) {
-        setState(() {
-          _isAccepting = false;
-          _isSuccess = false;
-          _resultMessage =
-              'You already have an active donation in progress. Complete it before accepting a new one.';
-        });
-        return;
-      }
-
       await RequestService.acceptRequest(widget.requestId);
-
-      try {
-        final notifDonorId = Supabase.instance.client.auth.currentUser?.id;
-        await Supabase.instance.client.from('notifications').insert([
-          {
-            'user_id': _request!['patient_id'],
-            'title': 'Donor Found!',
-            'message':
-                'A donor has accepted your blood request. They will contact you shortly.',
-            'type': 'request_accepted',
-            'related_request': widget.requestId,
-          },
-          {
-            'user_id': notifDonorId,
-            'title': 'Donation Confirmed!',
-            'message':
-                'You have accepted a blood donation request. Please head to the hospital.',
-            'type': 'request_accepted',
-            'related_request': widget.requestId,
-          },
-        ]);
-      } catch (_) {}
 
       // Reload request so isMyAccepted becomes true
       try {
@@ -278,44 +223,11 @@ class _AcceptRequestScreenState extends State<AcceptRequestScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      try {
-        final check = await Supabase.instance.client
-            .from('requests')
-            .select('status, donor_id')
-            .eq('id', widget.requestId)
-            .single();
-
-        final currentDonorId = check['donor_id'] as String?;
-        final donorIdStr = donorId.toString();
-        if (currentDonorId?.toString() == donorIdStr) {
-          setState(() {
-            _isAccepting = false;
-            _isSuccess = true;
-            _resultMessage =
-                'You are confirmed as the donor. Contact the patient now.';
-          });
-        } else if (check['status'] != 'pending') {
-          setState(() {
-            _isAccepting = false;
-            _isSuccess = false;
-            _resultMessage =
-                'Another donor was confirmed just before you. Thank you for trying.';
-          });
-        } else {
-          setState(() {
-            _isAccepting = false;
-            _isSuccess = false;
-            _resultMessage = 'Something went wrong. Please try again.';
-          });
-        }
-      } catch (_) {
-        setState(() {
-          _isAccepting = false;
-          _isSuccess = false;
-          _resultMessage =
-              'Something went wrong. Please go back and try again.';
-        });
-      }
+      setState(() {
+        _isAccepting = false;
+        _isSuccess = false;
+        _resultMessage = e.toString().replaceFirst('Exception: ', '');
+      });
     }
   }
 
