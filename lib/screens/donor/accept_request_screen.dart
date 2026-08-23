@@ -1011,6 +1011,38 @@ class _AcceptRequestScreenState extends State<AcceptRequestScreen> {
                         ),
                       ),
                     const SizedBox(height: 20),
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(top: 16),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF1A1508)
+                            : const Color(0xFFFFF8E1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                            color: const Color(0xFFD4A017).withOpacity(0.4),
+                            width: 0.5),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.badge_outlined,
+                              color: Color(0xFFD4A017), size: 18),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'Bring your original CNIC and arrive at least 15 minutes early. The hospital staff will need it to verify your donation.',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFFD4A017),
+                                  height: 1.5,
+                                  fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
 
                     // Result Message
                     if (_resultMessage != null)
