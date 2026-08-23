@@ -933,6 +933,51 @@ class _AcceptRequestScreenState extends State<AcceptRequestScreen> {
                               ),
                             );
                           }),
+                          const SizedBox(height: 12),
+                          Builder(builder: (_) {
+                            final donorGroup = _donorBloodGroup ?? '';
+                            final canHelpCount =
+                                _compatibleRecipients[donorGroup]?.length ?? 0;
+                            String label;
+                            if (donorGroup == 'O-') {
+                              label =
+                                  'Your O- makes you a universal donor — you can help everyone';
+                            } else if (donorGroup == 'AB+') {
+                              label =
+                                  'AB+ donors are rare and valuable — thank you for stepping up';
+                            } else if (canHelpCount > 1) {
+                              label =
+                                  'Your $donorGroup blood can help $canHelpCount different blood groups';
+                            } else {
+                              label =
+                                  'Your $donorGroup blood is a match for this request';
+                            }
+                            return Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: green.withOpacity(isDark ? 0.08 : 0.06),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                    color: green.withOpacity(0.25), width: 0.5),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.favorite,
+                                      color: green, size: 14),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(label,
+                                        style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: green,
+                                            fontWeight: FontWeight.w600)),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
                           const SizedBox(height: 20),
                           _buildDetailRow(
                               Icons.local_hospital_outlined,
