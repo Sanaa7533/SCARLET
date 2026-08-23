@@ -40,18 +40,18 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           .eq('id', userId)
           .single();
 
-      final requests = await Supabase.instance.client
-          .from('requests')
-          .select()
-          .eq('blood_group', user['blood_group'])
-          .eq('city', user['city'])
-          .eq('status', 'pending')
-          .order('created_at', ascending: false);
+      final requests = await Supabase.instance.client.rpc(
+        'get_compatible_requests',
+        params: {
+          'p_donor_group': user['blood_group'],
+          'p_city': user['city'],
+        },
+      );
 
       if (!mounted) return;
       setState(() {
         _userData = user;
-        _activeRequests = List<Map<String, dynamic>>.from(requests);
+        _activeRequests = List<Map<String, dynamic>>.from(requests as List);
         _isLoading = false;
       });
 
@@ -183,10 +183,8 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           table: 'requests',
           callback: (payload) {
             final newRecord = payload.newRecord;
-            final donorBloodGroup = _userData?['blood_group'] as String?;
             final donorCity = _userData?['city'] as String?;
-            if (newRecord['blood_group'] == donorBloodGroup &&
-                newRecord['city'] == donorCity &&
+            if (newRecord['city'] == donorCity &&
                 newRecord['status'] == 'pending') {
               if (mounted) setState(() => _newRequestArrived = true);
               _loadData();
