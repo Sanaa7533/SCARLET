@@ -13,6 +13,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   List<Map<String, dynamic>> _notifications = [];
   bool _isLoading = true;
   String? _userRole;
+  bool _isClearing = false;
 
   @override
   void initState() {
@@ -71,15 +72,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _dismissAll() async {
+    if (_isClearing) return;
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) return;
+    setState(() => _isClearing = true);
+    final backup = List<Map<String, dynamic>>.from(_notifications);
     setState(() => _notifications.clear());
     try {
       await Supabase.instance.client
           .from('notifications')
           .delete()
           .eq('user_id', userId);
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() => _notifications = backup);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to clear notifications. Try again.'),
+            backgroundColor: Color(0xFFC0392B),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isClearing = false);
+    }
   }
 
   void _goBack() {
@@ -179,35 +195,40 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   const Spacer(),
                   if (_notifications.isNotEmpty)
                     GestureDetector(
-                      onTap: () async {
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            backgroundColor: cardBg,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16)),
-                            title: Text('Clear All?',
-                                style: TextStyle(
-                                    color: textPrimary,
-                                    fontWeight: FontWeight.w700)),
-                            content: Text(
-                                'This will delete all your notifications.',
-                                style: TextStyle(
-                                    color: textSecondary, fontSize: 14)),
-                            actions: [
-                              TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: Text('Cancel',
-                                      style: TextStyle(color: textSecondary))),
-                              TextButton(
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Clear All',
-                                      style: TextStyle(color: brand))),
-                            ],
-                          ),
-                        );
-                        if (confirm == true) _dismissAll();
-                      },
+                      onTap: _isClearing
+                          ? null
+                          : () async {
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  backgroundColor: cardBg,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16)),
+                                  title: Text('Clear All?',
+                                      style: TextStyle(
+                                          color: textPrimary,
+                                          fontWeight: FontWeight.w700)),
+                                  content: Text(
+                                      'This will delete all your notifications.',
+                                      style: TextStyle(
+                                          color: textSecondary, fontSize: 14)),
+                                  actions: [
+                                    TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, false),
+                                        child: Text('Cancel',
+                                            style: TextStyle(
+                                                color: textSecondary))),
+                                    TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, true),
+                                        child: const Text('Clear All',
+                                            style: TextStyle(color: brand))),
+                                  ],
+                                ),
+                              );
+                              if (confirm == true) _dismissAll();
+                            },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),

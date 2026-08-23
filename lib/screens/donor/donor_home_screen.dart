@@ -23,6 +23,15 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   String? _availabilityReport;
   bool _reportLoading = false;
 
+  // ── FIX 1: real error state instead of silent empty screen ──
+  String? _loadError;
+
+  // ── FIX 2: prevents double-tap glitches on availability toggle ──
+  bool _isTogglingAvailability = false;
+
+  // ── FIX 4: prevents double navigation on rapid card taps ──
+  bool _isNavigating = false;
+
   @override
   void initState() {
     super.initState();
@@ -33,6 +42,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   Future<void> _loadData() async {
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) return;
+    setState(() => _loadError = null);
     try {
       final user = await Supabase.instance.client
           .from('users')
@@ -72,7 +82,13 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
         _loadAvailabilityReport(user['city'] as String);
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
+      // ── FIX 1: show real error instead of silently landing on empty state ──
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _loadError = 'Unable to load your dashboard. Pull down to retry.';
+        });
+      }
     }
   }
 
@@ -200,16 +216,35 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
         .subscribe();
   }
 
+  // ── FIX 2: guarded against double-tap, shows loading, reverts + shows error on failure ──
   Future<void> _toggleAvailability() async {
+    if (_isTogglingAvailability) return;
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) return;
     final current = _userData?['is_available'] ?? true;
+
+    setState(() {
+      _isTogglingAvailability = true;
+      _userData!['is_available'] = !current;
+    });
+
     try {
       await Supabase.instance.client
           .from('users')
           .update({'is_available': !current}).eq('id', userId);
-      if (mounted) setState(() => _userData!['is_available'] = !current);
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() => _userData!['is_available'] = current);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to update availability. Try again.'),
+            backgroundColor: Color(0xFFC0392B),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isTogglingAvailability = false);
+    }
   }
 
   void _openSettings(bool isDark) {
@@ -293,6 +328,36 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 22),
+
+                    // ── FIX 1: real error banner ──
+                    if (_loadError != null) ...[
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF1A0D0D)
+                              : const Color(0xFFFDF0F0),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: brand.withOpacity(0.4), width: 0.5),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline,
+                                color: brand, size: 16),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(_loadError!,
+                                  style: const TextStyle(
+                                      color: brand, fontSize: 13)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
 
                     if (_newRequestArrived)
                       GestureDetector(
@@ -511,9 +576,10 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                       ),
                     ],
 
-                    // ── Availability toggle ──
+                    // ── Availability toggle (FIX 2: guarded onTap) ──
                     GestureDetector(
-                      onTap: _toggleAvailability,
+                      onTap:
+                          _isTogglingAvailability ? null : _toggleAvailability,
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
                         width: double.infinity,
@@ -547,13 +613,21 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                                   width: 0.5,
                                 ),
                               ),
-                              child: Icon(
-                                isAvailable
-                                    ? Icons.volunteer_activism
-                                    : Icons.do_not_disturb,
-                                color: isAvailable ? green : iconColor,
-                                size: 22,
-                              ),
+                              child: _isTogglingAvailability
+                                  ? Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: CircularProgressIndicator(
+                                        color: isAvailable ? green : iconColor,
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Icon(
+                                      isAvailable
+                                          ? Icons.volunteer_activism
+                                          : Icons.do_not_disturb,
+                                      color: isAvailable ? green : iconColor,
+                                      size: 22,
+                                    ),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
@@ -859,8 +933,12 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                             urgency == 'high' || urgency == 'critical';
 
                         return GestureDetector(
-                          onTap: () =>
-                              context.go('/accept-request/${request['id']}'),
+                          // ── FIX 4: guarded against rapid double-tap navigation ──
+                          onTap: () {
+                            if (_isNavigating) return;
+                            _isNavigating = true;
+                            context.go('/accept-request/${request['id']}');
+                          },
                           child: Container(
                             width: double.infinity,
                             margin: const EdgeInsets.only(bottom: 10),
